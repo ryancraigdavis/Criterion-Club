@@ -108,7 +108,7 @@ def test_the_invite_shows_the_screening_to_anyone_with_the_link(admin):
     body = admin.get(f"/api/club/invites/{code}").json()
     assert body["screening"] == admin.get("/api/club/next").json()["screening"]
     assert body["state"] == "open"
-    assert set(body) == {"screening", "state", "theme"}
+    assert set(body) == {"screening", "state", "theme", "comments", "commenting"}
 
 
 def test_the_theme_comes_from_the_poster(admin):

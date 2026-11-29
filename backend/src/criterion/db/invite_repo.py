@@ -41,3 +41,28 @@ def event_for_code(conn: sqlite3.Connection, code: str) -> sqlite3.Row | None:
 def delete_for_event(conn: sqlite3.Connection, event_id: int) -> None:
     with conn:
         conn.execute("DELETE FROM club_invites WHERE event_id = ?", (event_id,))
+        conn.execute("DELETE FROM club_comments WHERE event_id = ?", (event_id,))
+
+
+# The count and the insert are one statement, so the cap holds without a second query.
+def insert_comment(conn: sqlite3.Connection, fields: dict, cap: int) -> bool:
+    with conn:
+        cursor = conn.execute(
+            "INSERT INTO club_comments (event_id, name, emby_user_id, body, created_at) "
+            "SELECT :event_id, :name, :emby_user_id, :body, :now "
+            "WHERE (SELECT count(*) FROM club_comments WHERE event_id = :event_id) < :cap",
+            {**fields, "now": _now(), "cap": cap},
+        )
+    return cursor.rowcount > 0
+
+
+def list_comments(conn: sqlite3.Connection, event_id: int) -> list[sqlite3.Row]:
+    return conn.execute(
+        "SELECT * FROM club_comments WHERE event_id = ? ORDER BY created_at, id", (event_id,)
+    ).fetchall()
+
+
+def delete_comment(conn: sqlite3.Connection, comment_id: int) -> bool:
+    with conn:
+        cursor = conn.execute("DELETE FROM club_comments WHERE id = ?", (comment_id,))
+    return cursor.rowcount > 0

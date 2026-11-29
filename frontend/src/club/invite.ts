@@ -1,3 +1,4 @@
+import type { Wall } from './comment'
 import { screeningDate, screeningTime } from './format'
 import type { InviteTheme } from './inviteTheme'
 import type { Screening, ScreeningStatus } from './types'
@@ -8,6 +9,7 @@ export interface Invite {
   screening: Screening
   state: InviteState
   theme: InviteTheme | null
+  wall: Wall
 }
 
 export interface InviteLink {
@@ -54,6 +56,10 @@ export function loadFailure(status: number | null): InviteLoad {
 
 export function afterReload(current: InviteLoad, failed: InviteLoad): InviteLoad {
   return current.status === 'ready' && failed.status === 'failed' ? current : failed
+}
+
+export function withWall(load: InviteLoad, wall: Wall): InviteLoad {
+  return load.status === 'ready' ? { ...load, invite: { ...load.invite, wall } } : load
 }
 
 function filmName(screening: Screening): string {

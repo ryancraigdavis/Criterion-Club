@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { type AdminComment, commentWhen } from '../comment'
 import { Field } from '../Field'
 import { type Run, useFailure } from '../failure'
 import { type InviteLink, inviteMessage, LINK_NOTES, shareCancelled, shareWays } from '../invite'
-import { openInvite, resetInvite } from '../invites'
+import { fetchComments, openInvite, removeComment, resetInvite } from '../invites'
+import { useNow } from '../now'
 import type { AdminScreening } from '../types'
+import { SignedInMark } from './SignedInMark'
 
 interface LinkProps {
   screening: AdminScreening
@@ -99,6 +102,52 @@ function InviteActions({ screening, link, run, onReset }: LinkProps) {
   )
 }
 
+function Moderation({ eventId }: { eventId: number }) {
+  const [comments, setComments] = useState<AdminComment[] | null>(null)
+  const [failure, run] = useFailure()
+  const now = useNow()
+
+  const load = useCallback(() => {
+    void run(() => fetchComments(eventId).then(setComments), 'load the comments')
+  }, [eventId, run])
+
+  useEffect(load, [load])
+
+  const remove = (comment: AdminComment) =>
+    window.confirm(`Remove ${comment.name}’s comment?`)
+      ? void run(() => removeComment(comment.id), 'remove the comment').then((ok) =>
+          ok ? load() : undefined,
+        )
+      : undefined
+
+  return (
+    <div className="invite-panel__wall">
+      <p className="guests__totals">Comments on the invite</p>
+      {failure === null ? null : <p className="club-form__problem">{failure}</p>}
+      {comments?.length === 0 ? <p className="panel__detail">No comments yet.</p> : null}
+      <ul className="wall__list">
+        {(comments ?? []).map((comment) => (
+          <li key={comment.id} className="wall__item wall__item--moderated">
+            <div>
+              <p className="wall__who">
+                <strong>
+                  {comment.name}
+                  <SignedInMark signedIn={comment.signedIn} />
+                </strong>
+                <time dateTime={comment.createdAt}>{commentWhen(comment.createdAt, now)}</time>
+              </p>
+              <p className="wall__body">{comment.body}</p>
+            </div>
+            <button type="button" className="chip" onClick={() => remove(comment)}>
+              Remove
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 export function InvitePanel({ screening }: { screening: AdminScreening }) {
   const [link, setLink] = useState<InviteLink | null>(null)
   const [failure, run] = useFailure()
@@ -121,6 +170,7 @@ export function InvitePanel({ screening }: { screening: AdminScreening }) {
           onReset={setLink}
         />
       )}
+      <Moderation eventId={screening.id} />
     </div>
   )
 }

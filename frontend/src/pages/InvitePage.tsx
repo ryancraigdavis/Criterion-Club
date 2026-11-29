@@ -3,6 +3,8 @@ import { type ReactNode, useCallback, useEffect, useLayoutEffect, useState } fro
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api'
 import { AddToCalendar } from '../club/AddToCalendar'
+import { CommentWall } from '../club/CommentWall'
+import { type Wall, wallShown } from '../club/comment'
 import {
   afterReload,
   INVITE_KICKERS,
@@ -12,6 +14,7 @@ import {
   type InviteLoad,
   inviteLead,
   loadFailure,
+  withWall,
 } from '../club/invite'
 import { fetchInvite } from '../club/invites'
 import { applyTheme, type InviteTheme, themeVars } from '../club/inviteTheme'
@@ -23,7 +26,7 @@ import { ClubMark } from '../ui/ClubMark'
 
 const SITE_TITLE = 'Criterion Club'
 
-function useInvite(code: string): [InviteLoad, () => void] {
+function useInvite(code: string): [InviteLoad, () => void, (wall: Wall) => void] {
   const [load, setLoad] = useState<InviteLoad>({ status: 'loading' })
   const refresh = useCallback(() => {
     fetchInvite(code).then(
@@ -40,7 +43,8 @@ function useInvite(code: string): [InviteLoad, () => void] {
     document.addEventListener('visibilitychange', whenVisible)
     return () => document.removeEventListener('visibilitychange', whenVisible)
   }, [refresh])
-  return [load, refresh]
+  const posted = useCallback((wall: Wall) => setLoad((current) => withWall(current, wall)), [])
+  return [load, refresh, posted]
 }
 
 function usePageTitle(title: string | null) {
@@ -155,7 +159,13 @@ function Over({ invite }: { invite: Invite }) {
   )
 }
 
-function Invitation({ invite }: { invite: Invite }) {
+interface InvitationProps {
+  invite: Invite
+  code: string
+  onPosted: (wall: Wall) => void
+}
+
+function Invitation({ invite, code, onPosted }: InvitationProps) {
   const kicker = INVITE_KICKERS[invite.state]
   return (
     <>
@@ -164,12 +174,25 @@ function Invitation({ invite }: { invite: Invite }) {
       </h1>
       <ScreeningCard screening={invite.screening} kicker={kicker} />
       {invite.state === 'open' ? <Rsvp invite={invite} /> : <Over invite={invite} />}
+      {wallShown(invite.wall) ? (
+        <CommentWall code={code} wall={invite.wall} onPosted={onPosted} />
+      ) : null}
     </>
   )
 }
 
-function Lead({ load, onRetry }: { load: InviteLoad; onRetry: () => void }) {
-  const invitation = () => (load.status === 'ready' ? <Invitation invite={load.invite} /> : null)
+interface LeadProps {
+  load: InviteLoad
+  code: string
+  onRetry: () => void
+  onPosted: (wall: Wall) => void
+}
+
+function Lead({ load, code, onRetry, onPosted }: LeadProps) {
+  const invitation = () =>
+    load.status === 'ready' ? (
+      <Invitation invite={load.invite} code={code} onPosted={onPosted} />
+    ) : null
   const views: Record<InviteLead, () => ReactNode> = {
     loading: () => <div className="reel club-page__loading" role="status" aria-label="Loading" />,
     missing: () => <Missing />,
@@ -183,7 +206,7 @@ function Lead({ load, onRetry }: { load: InviteLoad; onRetry: () => void }) {
 
 export function InvitePage() {
   const { code = '' } = useParams()
-  const [load, refresh] = useInvite(code)
+  const [load, refresh, posted] = useInvite(code)
   usePageTitle(load.status === 'ready' ? load.invite.screening.title : null)
   usePosterTheme(load.status === 'ready' ? load.invite.theme : null)
   return (
@@ -192,7 +215,7 @@ export function InvitePage() {
         <ClubMark size={32} />
         <span className="brand__name">{SITE_TITLE}</span>
       </Link>
-      <Lead load={load} onRetry={refresh} />
+      <Lead load={load} code={code} onRetry={refresh} onPosted={posted} />
     </main>
   )
 }

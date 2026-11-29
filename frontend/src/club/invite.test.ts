@@ -8,6 +8,7 @@ import {
   loadFailure,
   shareCancelled,
   shareWays,
+  withWall,
 } from './invite'
 import type { Screening } from './types'
 
@@ -27,14 +28,13 @@ const SAMURAI: Screening = {
 }
 const URL = 'https://club.example.com/i/abcdefgh23'
 const ZONE = 'America/Chicago'
-const READY: InviteLoad = {
-  status: 'ready',
-  invite: { screening: SAMURAI, state: 'open', theme: null },
-}
+const WALL = { comments: [], commenting: true }
+const OPEN: Invite = { screening: SAMURAI, state: 'open', theme: null, wall: WALL }
+const READY: InviteLoad = { status: 'ready', invite: OPEN }
 
 const ready = (state: Invite['state']): InviteLoad => ({
   status: 'ready',
-  invite: { screening: SAMURAI, state, theme: null },
+  invite: { screening: SAMURAI, state, theme: null, wall: WALL },
 })
 
 describe('inviteMessage', () => {
@@ -88,6 +88,23 @@ describe('afterReload', () => {
     ['shows a first failure', { status: 'loading' }, { status: 'failed' }, { status: 'failed' }],
   ] as const)('%s', (_name, current, failed, expected) => {
     expect(afterReload(current, failed)).toEqual(expected)
+  })
+})
+
+describe('withWall', () => {
+  const said = {
+    comments: [{ id: 1, name: 'Eli', body: 'Hello', createdAt: '2026-09-24T18:30:00+00:00' }],
+    commenting: true,
+  }
+
+  it('puts the fresh wall on a loaded invite and leaves the rest alone', () => {
+    const next = withWall(READY, said)
+    expect(next).toEqual({ status: 'ready', invite: { ...OPEN, wall: said } })
+    expect(OPEN.wall).toBe(WALL)
+  })
+
+  it('has nothing to change before the invite has loaded', () => {
+    expect(withWall({ status: 'loading' }, said)).toEqual({ status: 'loading' })
   })
 })
 

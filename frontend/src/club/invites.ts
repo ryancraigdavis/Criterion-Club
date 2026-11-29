@@ -1,10 +1,19 @@
 import { postJson, sendJson } from '../api'
 import { API_BASE } from '../config'
+import {
+  type AdminComment,
+  type CommentDraft,
+  type RawComment,
+  type RawWall,
+  toAdminComment,
+  toWall,
+  type Wall,
+} from './comment'
 import type { Invite, InviteLink, InviteState } from './invite'
 import type { InviteTheme } from './inviteTheme'
 import { type RawScreening, toScreening } from './types'
 
-interface RawInvite {
+interface RawInvite extends RawWall {
   screening: RawScreening
   state: InviteState
   theme: InviteTheme | null
@@ -23,7 +32,28 @@ export function toLink(raw: RawLink): InviteLink {
 
 export async function fetchInvite(code: string): Promise<Invite> {
   const body = await sendJson<RawInvite>(`/api/club/invites/${encodeURIComponent(code)}`)
-  return { screening: toScreening(body.screening), state: body.state, theme: body.theme }
+  return {
+    screening: toScreening(body.screening),
+    state: body.state,
+    theme: body.theme,
+    wall: toWall(body),
+  }
+}
+
+export async function sendComment(code: string, payload: CommentDraft): Promise<Wall> {
+  const path = `/api/club/invites/${encodeURIComponent(code)}/comments`
+  return toWall(await postJson<RawWall>(path, payload))
+}
+
+export async function fetchComments(eventId: number): Promise<AdminComment[]> {
+  const body = await sendJson<{ comments: RawComment[] }>(
+    `/api/club/admin/events/${eventId}/comments`,
+  )
+  return body.comments.map(toAdminComment)
+}
+
+export async function removeComment(id: number): Promise<void> {
+  await postJson(`/api/club/admin/comments/${id}/delete`)
 }
 
 export async function openInvite(eventId: number): Promise<InviteLink> {

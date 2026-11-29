@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 import structlog
 from fastapi import HTTPException, Request
 
-from criterion.club import guests, sessions
+from criterion.club import guests, rsvps, sessions
 from criterion.club.sessions import Session
 from criterion.club.throttle import Throttle, TooManyAttempts
 from criterion.config import Settings
@@ -61,6 +61,13 @@ def session_of(request: Request) -> Session | None:
 def guest_of(request: Request) -> str | None:
     token = request.cookies.get(guests.COOKIE, "")
     return guests.person_of(token, settings_of(request).session_secret, time.time())
+
+
+def member_name(session: Session | None, typed: str) -> str:
+    name = session.name if session else rsvps.tidy_name(typed)
+    if not name:
+        raise HTTPException(422, "tell us your name")
+    return name
 
 
 def site_url(request: Request) -> str:

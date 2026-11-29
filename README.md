@@ -89,6 +89,13 @@ preview is a 1200×630 card drawn the same way, with the poster, the title, the 
 the dashboard shows it with a **Save image** button, for attaching to the text when a phone does
 not unfurl the link. A new date, place or poster makes a new card.
 
+Each invite has a **comment wall**. Anyone with the link can read it and post with a name, the
+same way they RSVP; it says so under the box ("Visible to everyone with this link"), because the
+note on an RSVP is private and the two sit on the same page. The wall takes comments until a week
+after the screening and holds 200. Admins see every comment under the Invite button on the
+dashboard and can remove any of them. Comments belong to the screening, so replacing the link keeps
+them.
+
 RSVPs stay private on an invite too: a guest sees only their own answer. Signed out, the browser is
 remembered by a signed `club_guest` cookie set when they answer, so coming back to the link shows
 what they said and lets them change it; it holds nothing but which answer is theirs, and it cannot
@@ -177,7 +184,8 @@ Sign-in only works over https (`SECURE_COOKIES=true`), so use the domain, not
 | GET | `/api/club/schedule` | — | the screenings after that one |
 | GET | `/api/club/screenings/{id}/calendar.ics` | — | a published screening as a calendar event |
 | GET | `/api/club/og` | — | link-preview `<meta>` tags for the next screening, or for the invite when the page is `/i/{code}` (nginx includes them in the page) |
-| GET | `/api/club/invites/{code}` | — | the screening behind an invite link, its `state` (`open`, `past` or `cancelled`) and its `theme` (colours from the poster, or `null`); 404 for a draft or an unknown code |
+| GET | `/api/club/invites/{code}` | — | the screening behind an invite link, its `state` (`open`, `past` or `cancelled`), its `theme` (colours from the poster, or `null`), its `comments` and whether it is still `commenting`; 404 for a draft or an unknown code |
+| POST | `/api/club/invites/{code}/comments` | — | `{name, body}`: post to the wall; answers with the wall. 403 once it has closed, 409 when it is full |
 | GET | `/api/club/past?limit=` | — | published screenings that have finished, newest first (24 by default, 60 at most) |
 | GET | `/api/club/settings` | — | `{show_schedule}` |
 | GET | `/api/club/poll` | — | the open poll, or a recently closed one with results |
@@ -190,6 +198,8 @@ Sign-in only works over https (`SECURE_COOKIES=true`), so use the domain, not
 | POST | `/api/club/admin/events/{id}/invite[/reset]` | admin | the screening's invite link `{code, url, card_url}`, made on first ask; `/reset` replaces it |
 | POST | `/api/club/admin/events/{id}/refresh` | admin | re-read a library film from Emby: title, year, runtime, poster (`changed` lists what moved) |
 | POST | `/api/club/admin/rsvps/{id}/delete` | admin | remove an RSVP |
+| GET | `/api/club/admin/events/{id}/comments` | admin | the invite's comments, with who was signed in |
+| POST | `/api/club/admin/comments/{id}/delete` | admin | remove a comment |
 | GET/POST | `/api/club/admin/suggestions[/{id}][/delete]` | admin | the inbox and its statuses |
 | GET/POST | `/api/club/admin/polls[/{id}][/delete]` | admin | build, open and close polls |
 | POST | `/api/club/admin/settings` | admin | `{show_schedule}`: the "Coming up" switch |

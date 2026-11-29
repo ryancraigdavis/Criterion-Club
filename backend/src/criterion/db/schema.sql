@@ -42,6 +42,16 @@ CREATE TABLE IF NOT EXISTS club_invites (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS club_comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    emby_user_id TEXT,
+    body TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_club_comments_event ON club_comments (event_id, created_at);
+
 CREATE TABLE IF NOT EXISTS club_suggestions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     item_id TEXT,

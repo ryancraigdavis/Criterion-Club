@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 import pytest
 
 from criterion.club import invites
@@ -55,6 +57,65 @@ def test_code_in(path, expected):
 )
 def test_state_of(row, expected):
     assert invites.state_of(row, SINCE) == expected
+
+
+NOW = datetime(2026, 9, 19, 4, 0, tzinfo=UTC)
+COMMENT = {
+    "id": 3,
+    "event_id": 7,
+    "name": "Eli",
+    "emby_user_id": None,
+    "body": "See you there",
+    "created_at": "2026-09-18T00:00:00+00:00",
+}
+
+
+@pytest.mark.parametrize(
+    ("row", "expected"),
+    [
+        pytest.param({"status": "published", "starts_at": LATER}, True, id="upcoming"),
+        pytest.param({"status": "published", "starts_at": EARLIER}, True, id="the-day-after"),
+        pytest.param(
+            {"status": "published", "starts_at": "2026-09-12T04:00:00+00:00"},
+            True,
+            id="a-week-to-the-minute",
+        ),
+        pytest.param(
+            {"status": "published", "starts_at": "2026-09-12T03:59:59+00:00"},
+            False,
+            id="just-over-a-week",
+        ),
+        pytest.param({"status": "cancelled", "starts_at": LATER}, False, id="cancelled"),
+        pytest.param({"status": "draft", "starts_at": LATER}, False, id="draft"),
+    ],
+)
+def test_commenting(row, expected):
+    assert invites.commenting(row, NOW) is expected
+
+
+def test_a_public_comment_carries_no_account():
+    assert invites.comment(COMMENT) == {
+        "id": 3,
+        "name": "Eli",
+        "body": "See you there",
+        "created_at": "2026-09-18T00:00:00+00:00",
+    }
+
+
+@pytest.mark.parametrize(
+    ("account", "signed_in"),
+    [pytest.param(None, False, id="typed-name"), pytest.param("u-eli", True, id="account")],
+)
+def test_an_admin_sees_who_was_signed_in(account, signed_in):
+    shown = invites.admin_comment({**COMMENT, "emby_user_id": account})
+    assert shown == {**invites.comment(COMMENT), "signed_in": signed_in}
+
+
+def test_the_wall():
+    assert invites.wall([COMMENT], False) == {
+        "comments": [invites.comment(COMMENT)],
+        "commenting": False,
+    }
 
 
 def test_the_admin_link_is_the_public_address():

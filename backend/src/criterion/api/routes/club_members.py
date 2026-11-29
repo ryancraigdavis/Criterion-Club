@@ -10,12 +10,12 @@ from criterion.api.deps import (
     emby_of,
     guest_of,
     limit_posts,
+    member_name,
     require_same_site,
     session_of,
     settings_of,
 )
 from criterion.club import events, films, guests, rsvps
-from criterion.club.sessions import Session
 from criterion.db import club_repo
 from criterion.emby.auth import EmbyUnavailable
 
@@ -42,13 +42,6 @@ def _taking_rsvps(request: Request, event_id: int) -> None:
     row = club_repo.get_event(conn_of(request), event_id)
     if row is None or not events.is_open(row, events.cutoff(datetime.now(UTC))):
         raise HTTPException(404, "that screening is not taking rsvps")
-
-
-def _member_name(session: Session | None, typed: str) -> str:
-    name = session.name if session else rsvps.tidy_name(typed)
-    if not name:
-        raise HTTPException(422, "tell us your name")
-    return name
 
 
 async def _film(request: Request, body: SuggestionIn) -> dict:
@@ -86,7 +79,7 @@ async def rsvp(request: Request, response: Response, body: RsvpIn) -> dict:
     require_same_site(request)
     _taking_rsvps(request, body.event_id)
     session = session_of(request)
-    name = _member_name(session, body.name)
+    name = member_name(session, body.name)
     limit_posts(request)
     person = rsvps.person_key(session, name)
     club_repo.upsert_rsvp(
@@ -117,7 +110,7 @@ async def my_rsvp(request: Request, event_id: int) -> dict:
 async def suggest(request: Request, body: SuggestionIn) -> dict:
     require_same_site(request)
     session = session_of(request)
-    name = _member_name(session, body.name)
+    name = member_name(session, body.name)
     limit_posts(request)
     film = await _film(request, body)
     club_repo.insert_suggestion(
