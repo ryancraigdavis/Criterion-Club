@@ -12,7 +12,7 @@ keeps everything else in its own SQLite database.
 
 ```
 backend/   FastAPI + SQLite: sessions, screenings, RSVPs, suggestions, polls, cached poster art
-frontend/  React: the club page (/) and the admin dashboard (/admin)
+frontend/  React: the club page (/), an invite (/i/{code}) and the admin dashboard (/admin)
 ```
 
 ## Running locally
@@ -72,6 +72,20 @@ for Apple Calendar and Outlook, or a Google Calendar link. A screening that came
 be refreshed from the dashboard to pick up a corrected title or a new poster; the hosts' message and
 description are left alone.
 
+**Invites.** Each screening can have one invite link, `/i/{code}`, made from the Invite button on
+its row in the dashboard. The panel writes a message for the group text that ends with the link,
+because phones only unfurl a link at the end of a text. The link's preview is that screening's own
+("You're invited: Magnolia · Fri, Sep 20 · 7:30 PM", the date in the title because iMessage shows
+the title and picture but not the description), not whatever is next on the schedule. The page shows
+the film, the trailer, add-to-calendar and the RSVP form. A finished or cancelled screening still
+answers its link, saying so; a draft's link works once it is published. Replacing the link kills the
+old one. A preview a phone has already fetched does not update.
+
+RSVPs stay private on an invite too: a guest sees only their own answer. Signed out, the browser is
+remembered by a signed `club_guest` cookie set when they answer, so coming back to the link shows
+what they said and lets them change it; it holds nothing but which answer is theirs, and it cannot
+sign anyone in.
+
 **Polls** are optional. One runs at a time; results appear once it's closed and stay for two weeks.
 Signed-out votes are tied to a random id kept in the browser, which is an honour system.
 
@@ -98,6 +112,10 @@ The API runs as uid/gid 568 (TrueNAS's `apps` user) and keeps a Doppler fallback
 so it still starts if Doppler is unreachable after a reboot. Both containers have healthchecks; the
 web container waits for the API to be healthy. The database and cached art live in the
 `criterion-club-data` volume.
+
+nginx tells the API which page was asked for (`X-Original-URI`), which is how the preview tags know
+they are for an invite. The preview route answers with nothing, within a few seconds, when the API
+fails or is away, so a page never waits long on it and never shows an error in its place.
 
 nginx trusts `X-Forwarded-For` only from private addresses and passes the API a single client
 address, which is what the sign-in, post and search throttles key on. The API must run as a single
@@ -150,16 +168,18 @@ Sign-in only works over https (`SECURE_COOKIES=true`), so use the domain, not
 | GET | `/api/club/next` | — | the next published screening, or `null` |
 | GET | `/api/club/schedule` | — | the screenings after that one |
 | GET | `/api/club/screenings/{id}/calendar.ics` | — | a published screening as a calendar event |
-| GET | `/api/club/og` | — | link-preview `<meta>` tags for the next screening (nginx includes them in the page) |
+| GET | `/api/club/og` | — | link-preview `<meta>` tags for the next screening, or for the invite when the page is `/i/{code}` (nginx includes them in the page) |
+| GET | `/api/club/invites/{code}` | — | the screening behind an invite link and its `state`: `open`, `past` or `cancelled`; 404 for a draft or an unknown code |
 | GET | `/api/club/past?limit=` | — | published screenings that have finished, newest first (24 by default, 60 at most) |
 | GET | `/api/club/settings` | — | `{show_schedule}` |
 | GET | `/api/club/poll` | — | the open poll, or a recently closed one with results |
 | POST | `/api/club/votes` | — | one vote per person per poll |
-| GET/POST | `/api/club/rsvp` | — | answer or change an answer |
+| GET/POST | `/api/club/rsvp` | — | answer or change an answer; GET returns your own, by account or by the guest cookie |
 | POST | `/api/club/suggestions` | — | suggest a film |
 | GET | `/api/club/admin/overview` | admin | who you are |
 | GET/POST | `/api/club/admin/events[/{id}][/delete]` | admin | schedule, edit, cancel |
 | GET | `/api/club/admin/events/{id}/rsvps` | admin | the guest list with notes |
+| POST | `/api/club/admin/events/{id}/invite[/reset]` | admin | the screening's invite link `{code, url}`, made on first ask; `/reset` replaces it |
 | POST | `/api/club/admin/events/{id}/refresh` | admin | re-read a library film from Emby: title, year, runtime, poster (`changed` lists what moved) |
 | POST | `/api/club/admin/rsvps/{id}/delete` | admin | remove an RSVP |
 | GET/POST | `/api/club/admin/suggestions[/{id}][/delete]` | admin | the inbox and its statuses |

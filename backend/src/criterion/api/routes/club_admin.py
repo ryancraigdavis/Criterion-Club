@@ -7,7 +7,7 @@ from pydantic import AwareDatetime, BaseModel, Field, HttpUrl
 
 from criterion.api.deps import conn_of, emby_of, require_admin, require_same_site, settings_of
 from criterion.club import art, events, films, rsvps
-from criterion.db import club_repo
+from criterion.db import club_repo, invite_repo
 from criterion.emby.auth import EmbyUnavailable
 
 router = APIRouter(tags=["club-admin"])
@@ -131,6 +131,7 @@ async def delete_screening(request: Request, event_id: int) -> dict:
     _existing(request, event_id)
     club_repo.delete_event(conn_of(request), event_id)
     club_repo.delete_event_rsvps(conn_of(request), event_id)
+    invite_repo.delete_for_event(conn_of(request), event_id)
     return {"deleted": event_id}
 
 

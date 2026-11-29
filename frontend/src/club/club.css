@@ -1572,3 +1572,23 @@ button.coming-up__film:hover {
 .film-preview .club-actions {
   margin-top: 0;
 }
+
+.invite {
+  max-width: 860px;
+}
+.invite__brand {
+  width: fit-content;
+  margin-bottom: 28px;
+}
+.invite__note {
+  margin: 16px 0 0;
+  font: italic 400 17px / 1.5 var(--font-serif);
+  color: var(--text-muted);
+}
+.invite__trailer {
+  margin-top: 16px;
+}
+.invite-panel textarea {
+  resize: vertical;
+  font: 14px / 1.5 var(--font-body);
+}

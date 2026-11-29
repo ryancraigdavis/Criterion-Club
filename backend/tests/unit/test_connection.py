@@ -75,3 +75,20 @@ def test_a_fresh_database_already_has_trailers(tmp_path):
     conn = connect(tmp_path)
     assert "trailer_url" in {row[1] for row in conn.execute("PRAGMA table_info(club_events)")}
     conn.close()
+
+
+def test_a_database_from_before_invites_gains_the_table(tmp_path):
+    old = sqlite3.connect(tmp_path / "club.db")
+    old.executescript(
+        "CREATE TABLE club_events (id INTEGER PRIMARY KEY, title TEXT NOT NULL,"
+        " trailer_url TEXT, starts_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft',"
+        " created_at TEXT NOT NULL, updated_at TEXT NOT NULL);"
+        f"PRAGMA user_version = {len(MIGRATIONS)};"
+    )
+    old.commit()
+    old.close()
+    conn = connect(tmp_path)
+    columns = [row[1] for row in conn.execute("PRAGMA table_info(club_invites)")]
+    assert columns == ["event_id", "code", "created_at"]
+    assert _version(conn) == len(MIGRATIONS)
+    conn.close()

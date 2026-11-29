@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 import structlog
 from fastapi import HTTPException, Request
 
-from criterion.club import sessions
+from criterion.club import guests, sessions
 from criterion.club.sessions import Session
 from criterion.club.throttle import Throttle, TooManyAttempts
 from criterion.config import Settings
@@ -56,6 +56,15 @@ def session_of(request: Request) -> Session | None:
     except ValueError:
         session = None
     return session
+
+
+def guest_of(request: Request) -> str | None:
+    token = request.cookies.get(guests.COOKIE, "")
+    return guests.person_of(token, settings_of(request).session_secret, time.time())
+
+
+def site_url(request: Request) -> str:
+    return settings_of(request).frontend_origin.rstrip("/")
 
 
 def require_admin(request: Request) -> Session:

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AddToCalendar } from './AddToCalendar'
 import { ScreeningCard } from './ScreeningCard'
+import { Trailer } from './Trailer'
 import { trailerEmbed } from './trailer'
 import type { Screening } from './types'
 
@@ -10,19 +11,6 @@ interface Props {
   playing: boolean
   onClose: () => void
   onRsvp: (screening: Screening) => void
-}
-
-function Trailer({ embed, title }: { embed: string; title: string }) {
-  return (
-    <div className="film-preview__trailer">
-      <iframe
-        src={embed}
-        title={`${title} — trailer`}
-        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-        referrerPolicy="strict-origin-when-cross-origin"
-      />
-    </div>
-  )
 }
 
 export function FilmPreview({ screening, kicker, playing: startPlaying, onClose, onRsvp }: Props) {

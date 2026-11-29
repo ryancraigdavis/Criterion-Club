@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Link, Route, Routes } from 'react-router'
+import { Link, Outlet, Route, Routes } from 'react-router'
 import { usePoll } from './club/polls'
 import { useScreenings } from './club/screenings'
 import { useClubSession } from './club/session'
@@ -7,6 +7,7 @@ import { useSettings } from './club/settings'
 import { useSite } from './club/site'
 import { AdminPage } from './pages/AdminPage'
 import { ClubPage } from './pages/ClubPage'
+import { InvitePage } from './pages/InvitePage'
 import { SiteHeader } from './ui/SiteHeader'
 
 function NotFound() {
@@ -36,19 +37,29 @@ function refreshWhenVisible() {
   return document.visibilityState === 'visible' ? refreshClub() : undefined
 }
 
-export function App() {
+// An invite stands alone: it needs who you are, but not the schedule, the poll or the settings.
+function ClubData() {
   useEffect(() => {
-    void useClubSession.getState().refresh()
-    void useSite.getState().refresh()
     refreshClub()
     document.addEventListener('visibilitychange', refreshWhenVisible)
     return () => document.removeEventListener('visibilitychange', refreshWhenVisible)
   }, [])
+  return <Outlet />
+}
+
+export function App() {
+  useEffect(() => {
+    void useClubSession.getState().refresh()
+    void useSite.getState().refresh()
+  }, [])
   return (
     <Routes>
-      <Route path="/" element={<ClubPage />} />
-      <Route path="/admin" element={<AdminPage />} />
-      <Route path="*" element={<NotFound />} />
+      <Route path="/i/:code" element={<InvitePage />} />
+      <Route element={<ClubData />}>
+        <Route path="/" element={<ClubPage />} />
+        <Route path="/admin" element={<AdminPage />} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
     </Routes>
   )
 }

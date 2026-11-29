@@ -9,9 +9,11 @@ import { fetchAdminScreenings, useScreenings } from '../screenings'
 import { saveShowSchedule, useSettings } from '../settings'
 import type { AdminScreening } from '../types'
 import { GuestList } from './GuestList'
+import { InvitePanel } from './InvitePanel'
 import { ScreeningEditor } from './ScreeningEditor'
 
 type Editing = AdminScreening | 'new' | null
+type Drawer = 'guests' | 'invite' | null
 
 const STATUS_LABELS = { draft: 'Draft', published: 'Published', cancelled: 'Cancelled' } as const
 
@@ -50,7 +52,8 @@ function RefreshButton({ screening, onNote, onChanged }: RefreshProps) {
 }
 
 function ScreeningRow({ screening, now, onEdit, onChanged }: RowProps) {
-  const [guests, setGuests] = useState(false)
+  const [drawer, setDrawer] = useState<Drawer>(null)
+  const toggle = (wanted: Drawer) => () => setDrawer(drawer === wanted ? null : wanted)
   const [note, setNote] = useState<string | null>(null)
   const past = !isUpcoming(screening.startsAt, now)
   return (
@@ -78,10 +81,18 @@ function ScreeningRow({ screening, now, onEdit, onChanged }: RowProps) {
           <button
             type="button"
             className="chip"
-            aria-pressed={guests}
-            onClick={() => setGuests(!guests)}
+            aria-pressed={drawer === 'guests'}
+            onClick={toggle('guests')}
           >
             Guest list
+          </button>
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={drawer === 'invite'}
+            onClick={toggle('invite')}
+          >
+            Invite
           </button>
           <RefreshButton screening={screening} onNote={setNote} onChanged={onChanged} />
           <button type="button" className="chip" onClick={onEdit}>
@@ -89,7 +100,8 @@ function ScreeningRow({ screening, now, onEdit, onChanged }: RowProps) {
           </button>
         </div>
       </div>
-      {guests ? <GuestList eventId={screening.id} onChanged={onChanged} /> : null}
+      {drawer === 'guests' ? <GuestList eventId={screening.id} onChanged={onChanged} /> : null}
+      {drawer === 'invite' ? <InvitePanel screening={screening} /> : null}
     </li>
   )
 }

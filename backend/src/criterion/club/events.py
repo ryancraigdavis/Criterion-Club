@@ -14,6 +14,10 @@ def cutoff(now: datetime) -> str:
     return canonical(now - SHOWING_FOR)
 
 
+def is_open(row: sqlite3.Row, since: str) -> bool:
+    return row["status"] == "published" and row["starts_at"] >= since
+
+
 def poster_url(row: sqlite3.Row) -> str | None:
     return art.art_url(row["art_version"])
 

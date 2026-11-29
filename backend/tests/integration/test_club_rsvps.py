@@ -61,6 +61,31 @@ def test_signed_in_rsvp_uses_the_account(api, screening):
     assert api.get(f"/api/club/rsvp?event_id={screening}").json() == {"rsvp": None}
 
 
+def test_a_signed_out_guest_gets_their_own_answer_back(api, screening):
+    _rsvp(api, screening, name="Eli Sunday", answer="maybe", note="Might be late")
+    assert api.get(f"/api/club/rsvp?event_id={screening}").json() == {
+        "rsvp": {"name": "Eli Sunday", "answer": "maybe", "guests": 0, "note": "Might be late"}
+    }
+    cookie = api.cookies.get("club_guest")
+    api.cookies.clear()
+    assert api.get(f"/api/club/rsvp?event_id={screening}").json() == {"rsvp": None}
+    api.cookies.set("club_guest", cookie[:-2] + "xx")
+    assert api.get(f"/api/club/rsvp?event_id={screening}").json() == {"rsvp": None}
+
+
+def test_answering_as_an_admins_name_does_not_sign_you_in(api, screening):
+    _rsvp(api, screening, name="Ryan")
+    api.cookies.set("club_session", api.cookies.get("club_guest"))
+    assert api.get("/api/club/me").json() == {"name": None, "admin": False}
+    assert api.get("/api/club/admin/overview").status_code == 401
+
+
+def test_a_signed_in_rsvp_leaves_no_guest_cookie(api, screening):
+    api.post("/api/club/login", json=MEMBER)
+    _rsvp(api, screening)
+    assert api.cookies.get("club_guest") is None
+
+
 def test_a_name_is_needed_when_signed_out(api, screening):
     assert _rsvp(api, screening, name="   ").status_code == 422
 

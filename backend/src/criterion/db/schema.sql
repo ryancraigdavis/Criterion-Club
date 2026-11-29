@@ -36,6 +36,12 @@ CREATE TABLE IF NOT EXISTS club_rsvps (
     UNIQUE (event_id, person)
 );
 
+CREATE TABLE IF NOT EXISTS club_invites (
+    event_id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS club_suggestions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     item_id TEXT,

@@ -10,6 +10,7 @@ from criterion.api.errors import register_exception_handlers
 from criterion.api.routes import (
     club,
     club_admin,
+    club_invites,
     club_members,
     club_polls,
     club_settings,
@@ -87,6 +88,7 @@ def create_app(settings: Settings | None = None, client: EmbyClient | None = Non
     app.include_router(club.router, prefix="/api")
     app.include_router(club_admin.router, prefix="/api")
     app.include_router(club_members.router, prefix="/api")
+    app.include_router(club_invites.router, prefix="/api")
     app.include_router(club_polls.router, prefix="/api")
     app.include_router(club_settings.router, prefix="/api")
     return app

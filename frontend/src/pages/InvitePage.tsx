@@ -1,0 +1,175 @@
+import '../club/club.css'
+import { type ReactNode, useCallback, useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { ApiError } from '../api'
+import { AddToCalendar } from '../club/AddToCalendar'
+import {
+  afterReload,
+  INVITE_KICKERS,
+  INVITE_NOTES,
+  type Invite,
+  type InviteLead,
+  type InviteLoad,
+  inviteLead,
+  loadFailure,
+} from '../club/invite'
+import { fetchInvite } from '../club/invites'
+import { RsvpForm } from '../club/RsvpForm'
+import { ScreeningCard } from '../club/ScreeningCard'
+import { Trailer } from '../club/Trailer'
+import { trailerEmbed } from '../club/trailer'
+import { ClubMark } from '../ui/ClubMark'
+
+const SITE_TITLE = 'Criterion Club'
+
+function useInvite(code: string): [InviteLoad, () => void] {
+  const [load, setLoad] = useState<InviteLoad>({ status: 'loading' })
+  const refresh = useCallback(() => {
+    fetchInvite(code).then(
+      (invite) => setLoad({ status: 'ready', invite }),
+      (error: unknown) => {
+        const failed = loadFailure(error instanceof ApiError ? error.status : null)
+        setLoad((current) => afterReload(current, failed))
+      },
+    )
+  }, [code])
+  useEffect(() => {
+    const whenVisible = () => (document.visibilityState === 'visible' ? refresh() : undefined)
+    refresh()
+    document.addEventListener('visibilitychange', whenVisible)
+    return () => document.removeEventListener('visibilitychange', whenVisible)
+  }, [refresh])
+  return [load, refresh]
+}
+
+function usePageTitle(title: string | null) {
+  useEffect(() => {
+    document.title = title === null ? SITE_TITLE : `${title} · ${SITE_TITLE}`
+    return () => {
+      document.title = SITE_TITLE
+    }
+  }, [title])
+}
+
+function Notice({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="club-gate">
+      <h1 className="club-gate__title">{title}</h1>
+      {children}
+    </section>
+  )
+}
+
+function Missing() {
+  return (
+    <Notice title="This invite isn’t available">
+      <p className="club-gate__detail">
+        The link may have been replaced. Ask whoever sent it for the new one.
+      </p>
+      <Link className="button" to="/">
+        See what’s on at the club
+      </Link>
+    </Notice>
+  )
+}
+
+function Failed({ onRetry }: { onRetry: () => void }) {
+  return (
+    <Notice title="Couldn’t reach the club">
+      <p className="club-gate__detail">
+        The invite didn’t load. Check your connection and try again.
+      </p>
+      <button type="button" className="button" onClick={onRetry}>
+        Try again
+      </button>
+    </Notice>
+  )
+}
+
+function Rsvp({ invite }: { invite: Invite }) {
+  const { screening } = invite
+  const embed = trailerEmbed(screening.trailerUrl)
+  const [playing, setPlaying] = useState(false)
+  return (
+    <>
+      <div className="club-actions">
+        {embed === null ? null : (
+          <button
+            type="button"
+            className="button button--ghost"
+            aria-pressed={playing}
+            onClick={() => setPlaying(!playing)}
+          >
+            {playing ? 'Hide trailer' : 'Watch trailer'}
+          </button>
+        )}
+        <AddToCalendar screening={screening} />
+      </div>
+      {playing && embed !== null ? (
+        <div className="invite__trailer">
+          <Trailer embed={embed} title={screening.title} />
+        </div>
+      ) : null}
+      <section className="club-panel" aria-labelledby="invite-rsvp-title">
+        <h2 id="invite-rsvp-title" className="sheet__title">
+          RSVP
+        </h2>
+        <RsvpForm screening={screening} />
+      </section>
+    </>
+  )
+}
+
+function Over({ invite }: { invite: Invite }) {
+  return (
+    <>
+      <p className="invite__note">{INVITE_NOTES[invite.state]}</p>
+      <div className="club-actions">
+        <Link className="button button--ghost" to="/">
+          See what’s on at the club
+        </Link>
+      </div>
+    </>
+  )
+}
+
+function Invitation({ invite }: { invite: Invite }) {
+  const kicker = INVITE_KICKERS[invite.state]
+  return (
+    <>
+      <h1 className="visually-hidden">
+        {kicker}: {invite.screening.title}
+      </h1>
+      <ScreeningCard screening={invite.screening} kicker={kicker} />
+      {invite.state === 'open' ? <Rsvp invite={invite} /> : <Over invite={invite} />}
+    </>
+  )
+}
+
+function Lead({ load, onRetry }: { load: InviteLoad; onRetry: () => void }) {
+  const invitation = () => (load.status === 'ready' ? <Invitation invite={load.invite} /> : null)
+  const views: Record<InviteLead, () => ReactNode> = {
+    loading: () => <div className="reel club-page__loading" role="status" aria-label="Loading" />,
+    missing: () => <Missing />,
+    failed: () => <Failed onRetry={onRetry} />,
+    open: invitation,
+    past: invitation,
+    cancelled: invitation,
+  }
+  return views[inviteLead(load)]()
+}
+
+export function InvitePage() {
+  const { code = '' } = useParams()
+  const [load, refresh] = useInvite(code)
+  usePageTitle(load.status === 'ready' ? load.invite.screening.title : null)
+  return (
+    <main className="club-page invite">
+      <Link className="brand invite__brand" to="/">
+        <ClubMark size={32} />
+        <span className="brand__name">{SITE_TITLE}</span>
+      </Link>
+      <Lead load={load} onRetry={refresh} />
+    </main>
+  )
+}

@@ -25,11 +25,12 @@ interface Props {
 
 function useMyRsvp(eventId: number, signedIn: boolean): [Rsvp | null, (rsvp: Rsvp | null) => void] {
   const [rsvp, setRsvp] = useState<Rsvp | null>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the answer belongs to whoever is asking, so signing in or out fetches it again.
   useEffect(() => {
     let live = true
     setRsvp(null)
-    const load = signedIn ? fetchMyRsvp(eventId) : Promise.resolve(null)
-    load.then(
+    // Signed out, the server still knows this browser's last answer from its guest cookie.
+    fetchMyRsvp(eventId).then(
       (found) => live && setRsvp(found),
       () => undefined,
     )

@@ -12,11 +12,29 @@ DEFAULT = {
 }
 
 
-def when_text(starts_at: str, zone: ZoneInfo) -> str:
-    local = datetime.fromisoformat(starts_at).astimezone(zone)
+# iMessage shows a link's title and image but not its description, so an invite's title carries
+# the date.
+INVITE_TITLES = {
+    "open": "You’re invited: {film} · {when}",
+    "past": "{film} · {site}",
+    "cancelled": "Cancelled: {film} · {when}",
+}
+
+
+def _clock(local: datetime) -> str:
     hour = local.hour % 12 or 12
     half = "AM" if local.hour < 12 else "PM"
-    return f"{local:%A, %B} {local.day} at {hour}:{local:%M} {half}"
+    return f"{hour}:{local:%M} {half}"
+
+
+def when_text(starts_at: str, zone: ZoneInfo) -> str:
+    local = datetime.fromisoformat(starts_at).astimezone(zone)
+    return f"{local:%A, %B} {local.day} at {_clock(local)}"
+
+
+def short_when(starts_at: str, zone: ZoneInfo) -> str:
+    local = datetime.fromisoformat(starts_at).astimezone(zone)
+    return f"{local:%a, %b} {local.day} · {_clock(local)}"
 
 
 def film_name(row: sqlite3.Row) -> str:
@@ -32,6 +50,17 @@ def for_screening(row: sqlite3.Row, zone: ZoneInfo, image: dict) -> dict:
     }
 
 
+def for_invite(row: sqlite3.Row, zone: ZoneInfo, image: dict, state: str, path: str) -> dict:
+    when = short_when(row["starts_at"], zone)
+    details = [when_text(row["starts_at"], zone), row["location"]]
+    return {
+        "title": INVITE_TITLES[state].format(film=row["title"], when=when, site=SITE_NAME),
+        "description": " · ".join(part for part in details if part),
+        "image": image,
+        "path": path,
+    }
+
+
 def _tag(kind: str, key: str, value: str | int) -> str:
     return f'<meta {kind}="{key}" content="{escape(str(value))}" />'
 
@@ -42,7 +71,7 @@ def meta_tags(preview: dict, site_url: str) -> str:
     tags = [
         _tag("property", "og:type", "website"),
         _tag("property", "og:site_name", SITE_NAME),
-        _tag("property", "og:url", site_url),
+        _tag("property", "og:url", f"{site_url}{preview.get('path', '')}"),
         _tag("property", "og:title", preview["title"]),
         _tag("property", "og:description", preview["description"]),
         _tag("property", "og:image", f"{site_url}{image['path']}"),

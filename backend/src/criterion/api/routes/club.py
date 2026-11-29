@@ -14,11 +14,12 @@ from criterion.api.deps import (
     require_same_site,
     session_of,
     settings_of,
+    site_url,
     throttle_of,
 )
-from criterion.club import art, calendar, events, preview, sessions
+from criterion.club import art, calendar, events, invites, preview, sessions
 from criterion.club.throttle import TooManyAttempts
-from criterion.db import club_repo
+from criterion.db import club_repo, invite_repo
 from criterion.emby.auth import EmbyUnavailable, InvalidLogin
 from criterion.emby.models import EmbyUser
 
@@ -117,10 +118,6 @@ async def past(request: Request, limit: int = Query(default=24, ge=1, le=60)) ->
     return {"screenings": [events.past(row) for row in rows]}
 
 
-def _site_url(request: Request) -> str:
-    return settings_of(request).frontend_origin.rstrip("/")
-
-
 def _published(request: Request, event_id: int) -> sqlite3.Row:
     row = club_repo.get_event(conn_of(request), event_id)
     if row is None or row["status"] != "published":
@@ -132,7 +129,7 @@ def _published(request: Request, event_id: int) -> sqlite3.Row:
 async def screening_calendar(request: Request, event_id: int) -> Response:
     row = _published(request, event_id)
     return Response(
-        calendar.event(row, _site_url(request), datetime.now(UTC)),
+        calendar.event(row, site_url(request), datetime.now(UTC)),
         media_type="text/calendar; charset=utf-8",
         headers={
             "Content-Disposition": f'attachment; filename="criterion-club-{event_id}.ics"',
@@ -146,15 +143,52 @@ async def _preview_image(data_dir: Path, version: str | None) -> dict:
     return {"path": art.preview_url(version)} if ready else preview.CARD
 
 
+# nginx sets this on every /api/ request; inside the page's server-side include it is the address
+# the visitor actually asked for, which is the only way this handler learns it is an invite.
+ORIGINAL_URI = "x-original-uri"
+
+
+def _invited(request: Request, since: str) -> tuple[sqlite3.Row, str, str] | None:
+    code = invites.code_in(request.headers.get(ORIGINAL_URI, ""))
+    row = invite_repo.event_for_code(conn_of(request), code) if code else None
+    state = invites.state_of(row, since)
+    return None if state == invites.HIDDEN else (row, state, code)
+
+
+async def _invite_preview(request: Request, row: sqlite3.Row, state: str, code: str) -> dict:
+    settings = settings_of(request)
+    image = await _preview_image(settings.data_dir, row["art_version"])
+    return preview.for_invite(row, settings.zone, image, state, invites.path_of(code))
+
+
+async def _next_preview(request: Request, since: str) -> dict:
+    settings = settings_of(request)
+    row = next(iter(club_repo.upcoming_events(conn_of(request), since, 1)), None)
+    image = await _preview_image(settings.data_dir, row["art_version"] if row else None)
+    return preview.for_screening(row, settings.zone, image) if row else preview.DEFAULT
+
+
+async def _shown(request: Request) -> dict:
+    since = events.cutoff(datetime.now(UTC))
+    invited = _invited(request, since)
+    return await (_invite_preview(request, *invited) if invited else _next_preview(request, since))
+
+
+# nginx pastes whatever this answers into the page's <head>, error bodies included, so it never
+# fails: anything unexpected becomes the plain club card.
+async def _safely_shown(request: Request) -> dict:
+    try:
+        shown = await _shown(request)
+    except Exception as error:
+        log.error("link_preview_failed", exc_info=error)
+        shown = preview.DEFAULT
+    return shown
+
+
 @router.get("/club/og")
 async def link_preview(request: Request) -> Response:
-    settings = settings_of(request)
-    rows = club_repo.upcoming_events(conn_of(request), events.cutoff(datetime.now(UTC)), 1)
-    row = next(iter(rows), None)
-    image = await _preview_image(settings.data_dir, row["art_version"] if row else None)
-    shown = preview.for_screening(row, settings.zone, image) if row else preview.DEFAULT
     return Response(
-        preview.meta_tags(shown, _site_url(request)),
+        preview.meta_tags(await _safely_shown(request), site_url(request)),
         media_type="text/html; charset=utf-8",
         headers={"Cache-Control": "no-cache"},
     )
