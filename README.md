@@ -81,6 +81,14 @@ the film, the trailer, add-to-calendar and the RSVP form. A finished or cancelle
 answers its link, saying so; a draft's link works once it is published. Replacing the link kills the
 old one. A preview a phone has already fetched does not update.
 
+An invite takes its colours from the film's poster: a dark page tinted with the poster's main
+colour, with its brightest colour for the labels and buttons (a black-and-white poster gets the
+club's ochre). Every pairing is held to a contrast minimum, so no poster can make the page hard to
+read. A screening without a poster keeps the site's usual light look. The picture in the link
+preview is a 1200×630 card drawn the same way, with the poster, the title, the date and the place;
+the dashboard shows it with a **Save image** button, for attaching to the text when a phone does
+not unfurl the link. A new date, place or poster makes a new card.
+
 RSVPs stay private on an invite too: a guest sees only their own answer. Signed out, the browser is
 remembered by a signed `club_guest` cookie set when they answer, so coming back to the link shows
 what they said and lets them change it; it holds nothing but which answer is theirs, and it cannot
@@ -169,7 +177,7 @@ Sign-in only works over https (`SECURE_COOKIES=true`), so use the domain, not
 | GET | `/api/club/schedule` | — | the screenings after that one |
 | GET | `/api/club/screenings/{id}/calendar.ics` | — | a published screening as a calendar event |
 | GET | `/api/club/og` | — | link-preview `<meta>` tags for the next screening, or for the invite when the page is `/i/{code}` (nginx includes them in the page) |
-| GET | `/api/club/invites/{code}` | — | the screening behind an invite link and its `state`: `open`, `past` or `cancelled`; 404 for a draft or an unknown code |
+| GET | `/api/club/invites/{code}` | — | the screening behind an invite link, its `state` (`open`, `past` or `cancelled`) and its `theme` (colours from the poster, or `null`); 404 for a draft or an unknown code |
 | GET | `/api/club/past?limit=` | — | published screenings that have finished, newest first (24 by default, 60 at most) |
 | GET | `/api/club/settings` | — | `{show_schedule}` |
 | GET | `/api/club/poll` | — | the open poll, or a recently closed one with results |
@@ -179,13 +187,13 @@ Sign-in only works over https (`SECURE_COOKIES=true`), so use the domain, not
 | GET | `/api/club/admin/overview` | admin | who you are |
 | GET/POST | `/api/club/admin/events[/{id}][/delete]` | admin | schedule, edit, cancel |
 | GET | `/api/club/admin/events/{id}/rsvps` | admin | the guest list with notes |
-| POST | `/api/club/admin/events/{id}/invite[/reset]` | admin | the screening's invite link `{code, url}`, made on first ask; `/reset` replaces it |
+| POST | `/api/club/admin/events/{id}/invite[/reset]` | admin | the screening's invite link `{code, url, card_url}`, made on first ask; `/reset` replaces it |
 | POST | `/api/club/admin/events/{id}/refresh` | admin | re-read a library film from Emby: title, year, runtime, poster (`changed` lists what moved) |
 | POST | `/api/club/admin/rsvps/{id}/delete` | admin | remove an RSVP |
 | GET/POST | `/api/club/admin/suggestions[/{id}][/delete]` | admin | the inbox and its statuses |
 | GET/POST | `/api/club/admin/polls[/{id}][/delete]` | admin | build, open and close polls |
 | POST | `/api/club/admin/settings` | admin | `{show_schedule}`: the "Coming up" switch |
-| GET | `/api/club-art/{version}.webp` | — | cached poster (`-t` for the thumb) |
+| GET | `/api/club-art/{version}.webp` | — | cached poster (`-t` for the thumb); invite cards are `invite-{hash}.jpg` |
 
 ## Configuration
 

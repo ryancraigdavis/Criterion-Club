@@ -1,5 +1,5 @@
 import '../club/club.css'
-import { type ReactNode, useCallback, useEffect, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api'
 import { AddToCalendar } from '../club/AddToCalendar'
@@ -14,6 +14,7 @@ import {
   loadFailure,
 } from '../club/invite'
 import { fetchInvite } from '../club/invites'
+import { applyTheme, type InviteTheme, themeVars } from '../club/inviteTheme'
 import { RsvpForm } from '../club/RsvpForm'
 import { ScreeningCard } from '../club/ScreeningCard'
 import { Trailer } from '../club/Trailer'
@@ -49,6 +50,27 @@ function usePageTitle(title: string | null) {
       document.title = SITE_TITLE
     }
   }, [title])
+}
+
+function paintBrowserChrome(colour: string | undefined): () => void {
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+  const before = meta?.content ?? ''
+  meta?.setAttribute('content', colour ?? before)
+  return () => meta?.setAttribute('content', before)
+}
+
+// Set on <html>, not a wrapper: the roles resolve at :root, and the page edges and form controls
+// take their colours from there. A layout effect, so the card is never drawn in the light look.
+function usePosterTheme(theme: InviteTheme | null) {
+  useLayoutEffect(() => {
+    const vars = themeVars(theme)
+    const unpaint = paintBrowserChrome(vars['--ground'])
+    const undo = applyTheme(document.documentElement, vars)
+    return () => {
+      undo()
+      unpaint()
+    }
+  }, [theme])
 }
 
 function Notice({ title, children }: { title: string; children: ReactNode }) {
@@ -163,6 +185,7 @@ export function InvitePage() {
   const { code = '' } = useParams()
   const [load, refresh] = useInvite(code)
   usePageTitle(load.status === 'ready' ? load.invite.screening.title : null)
+  usePosterTheme(load.status === 'ready' ? load.invite.theme : null)
   return (
     <main className="club-page invite">
       <Link className="brand invite__brand" to="/">

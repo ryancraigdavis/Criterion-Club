@@ -18,6 +18,30 @@ function share(text: string): Promise<void> {
     .catch((error: unknown) => (shareCancelled(error) ? undefined : Promise.reject(error)))
 }
 
+function ShareCard({ url, eventId }: { url: string | null; eventId: number }) {
+  return url === null ? null : (
+    <figure className="invite-panel__card">
+      <img
+        className="invite-panel__picture"
+        src={url}
+        alt="What phones show with the link"
+        width={1200}
+        height={630}
+      />
+      <figcaption className="invite-panel__caption">
+        <a
+          className="chip invite-panel__save"
+          href={url}
+          download={`criterion-club-invite-${eventId}.jpg`}
+        >
+          Save image
+        </a>
+        <span>Attach it to the text if a phone doesn’t show the link’s preview.</span>
+      </figcaption>
+    </figure>
+  )
+}
+
 function InviteActions({ screening, link, run, onReset }: LinkProps) {
   const [copied, setCopied] = useState(false)
   const ways = shareWays(navigator)
@@ -70,6 +94,7 @@ function InviteActions({ screening, link, run, onReset }: LinkProps) {
       <p className="panel__detail" role="status">
         {copied ? 'Copied. Paste it into the group text.' : ''}
       </p>
+      <ShareCard url={link.cardUrl} eventId={screening.id} />
     </>
   )
 }

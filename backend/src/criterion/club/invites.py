@@ -30,9 +30,9 @@ def state_of(row: sqlite3.Row | None, since: str) -> str:
     return _BY_STATUS.get(row["status"], timed) if row is not None else HIDDEN
 
 
-def public(row: sqlite3.Row, state: str) -> dict:
-    return {"screening": events.public(row), "state": state}
+def public(row: sqlite3.Row, state: str, theme: dict | None) -> dict:
+    return {"screening": events.public(row), "state": state, "theme": theme}
 
 
-def admin(code: str, site_url: str) -> dict:
-    return {"code": code, "url": f"{site_url}{path_of(code)}"}
+def admin(code: str, site_url: str, card_url: str | None) -> dict:
+    return {"code": code, "url": f"{site_url}{path_of(code)}", "card_url": card_url}

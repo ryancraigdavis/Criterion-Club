@@ -1,7 +1,10 @@
 from datetime import UTC, datetime, timedelta
+from io import BytesIO
 
 import pytest
+from PIL import Image
 
+from criterion.club import card, palette
 from criterion.config import Settings
 from criterion.db import invite_repo
 
@@ -52,11 +55,34 @@ def _og(api, path: str) -> str:
     return api.get("/api/club/og", headers={"X-Original-URI": path}).text
 
 
+def _og_image(text: str) -> str:
+    return text.split(f'property="og:image" content="{SITE}')[1].split('"')[0]
+
+
+def _picture(api, path: str) -> Image.Image:
+    response = api.get(path)
+    assert (response.status_code, response.headers["content-type"]) == (200, "image/jpeg")
+    return Image.open(BytesIO(response.content))
+
+
 def test_opening_an_invite_twice_keeps_the_link(admin):
     screening = _create(admin)
     first = _invite(admin, screening["id"])
     assert first["url"] == f"{SITE}/i/{first['code']}"
     assert _invite(admin, screening["id"]) == first
+
+
+def test_the_admin_gets_the_card_to_save(admin):
+    invite = _invite(admin, _create(admin, item_id="m1")["id"])
+    assert invite["card_url"].startswith("/api/club-art/invite-")
+    assert _picture(admin, invite["card_url"]).size == (1200, 630)
+
+
+def test_a_card_that_fails_does_not_stop_the_link(admin, monkeypatch):
+    monkeypatch.setattr(card, "ensure_card", lambda *args: None)
+    invite = _invite(admin, _create(admin)["id"])
+    assert invite["card_url"] is None
+    assert invite["url"].endswith(invite["code"])
 
 
 def test_each_screening_has_its_own_link(admin):
@@ -79,10 +105,23 @@ def test_the_invite_shows_the_screening_to_anyone_with_the_link(admin):
     screening = _create(admin, item_id="m1", location="The basement", message="Bring snacks")
     code = _invite(admin, screening["id"])["code"]
     admin.post("/api/club/logout")
-    assert admin.get(f"/api/club/invites/{code}").json() == {
-        "screening": admin.get("/api/club/next").json()["screening"],
-        "state": "open",
-    }
+    body = admin.get(f"/api/club/invites/{code}").json()
+    assert body["screening"] == admin.get("/api/club/next").json()["screening"]
+    assert body["state"] == "open"
+    assert set(body) == {"screening", "state", "theme"}
+
+
+def test_the_theme_comes_from_the_poster(admin):
+    code = _invite(admin, _create(admin, item_id="m1")["id"])["code"]
+    theme = admin.get(f"/api/club/invites/{code}").json()["theme"]
+    red, green, blue = palette.rgb_of(theme["ground"])
+    assert red > green >= blue
+    assert {"ground", "surface", "text", "accent", "on-accent", "label"} <= set(theme)
+
+
+def test_a_screening_without_a_poster_has_no_theme(admin):
+    code = _invite(admin, _create(admin, title="Home movie")["id"])["code"]
+    assert admin.get(f"/api/club/invites/{code}").json()["theme"] is None
 
 
 @pytest.mark.parametrize(
@@ -164,7 +203,30 @@ def test_the_preview_describes_the_invite(admin):
     ) in text
     assert 'content="Friday, September 20 at 7:30 PM · The basement"' in text
     assert f'<meta property="og:url" content="{SITE}/i/{code}" />' in text
-    assert f"{SITE}/api/club-art/" in text and "-og.jpg" in text
+    assert '<meta property="og:image:width" content="1200" />' in text
+    assert '<meta property="og:image:height" content="630" />' in text
+    assert _og_image(text).startswith("/api/club-art/invite-")
+    assert _picture(admin, _og_image(text)).size == (1200, 630)
+
+
+def test_the_card_follows_the_screening(admin):
+    screening = _create(admin, item_id="m1", location="The basement")
+    code = _invite(admin, screening["id"])["code"]
+    before = _og_image(_og(admin, f"/i/{code}"))
+    assert _og_image(_og(admin, f"/i/{code}")) == before
+    body = {"item_id": "m1", "starts_at": _at(72), "status": "published", "location": "Upstairs"}
+    admin.post(f"/api/club/admin/events/{screening['id']}", json=body)
+    after = _og_image(_og(admin, f"/i/{code}"))
+    assert after != before
+    assert _picture(admin, after).size == (1200, 630)
+
+
+def test_the_preview_uses_the_plain_poster_when_the_card_fails(admin, monkeypatch):
+    code = _invite(admin, _create(admin, item_id="m1")["id"])["code"]
+    monkeypatch.setattr(card, "ensure_card", lambda *args: None)
+    text = _og(admin, f"/i/{code}")
+    assert "You’re invited: There Will Be Blood" in text
+    assert _og_image(text).endswith("-og.jpg")
 
 
 def test_the_preview_is_the_invited_screening_not_the_next_one(admin):

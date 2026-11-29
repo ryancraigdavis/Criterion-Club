@@ -17,7 +17,7 @@ from criterion.api.deps import (
     site_url,
     throttle_of,
 )
-from criterion.club import art, calendar, events, invites, preview, sessions
+from criterion.club import art, calendar, card, events, invites, preview, sessions
 from criterion.club.throttle import TooManyAttempts
 from criterion.db import club_repo, invite_repo
 from criterion.emby.auth import EmbyUnavailable, InvalidLogin
@@ -157,7 +157,9 @@ def _invited(request: Request, since: str) -> tuple[sqlite3.Row, str, str] | Non
 
 async def _invite_preview(request: Request, row: sqlite3.Row, state: str, code: str) -> dict:
     settings = settings_of(request)
-    image = await _preview_image(settings.data_dir, row["art_version"])
+    name = await asyncio.to_thread(card.ensure_card, settings.data_dir, row, settings.zone, state)
+    plain = None if name else await _preview_image(settings.data_dir, row["art_version"])
+    image = plain or card.card_image(name)
     return preview.for_invite(row, settings.zone, image, state, invites.path_of(code))
 
 

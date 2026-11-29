@@ -281,7 +281,7 @@
 .screening__soon {
   padding: 4px 8px;
   letter-spacing: 0.12em;
-  color: var(--text);
+  color: var(--on-highlight);
   background: var(--highlight);
   border-radius: var(--radius-sm);
 }
@@ -1187,7 +1187,7 @@ textarea.field__input {
 }
 
 .badge--poll-open {
-  color: var(--text);
+  color: var(--on-highlight);
   background: var(--highlight);
 }
 
@@ -1591,4 +1591,35 @@ button.coming-up__film:hover {
 .invite-panel textarea {
   resize: vertical;
   font: 14px / 1.5 var(--font-body);
+}
+.invite-panel__card {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  margin: 4px 0 0;
+}
+.invite-panel__picture {
+  display: block;
+  width: min(420px, 100%);
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.invite-panel__caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.invite-panel__save {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:has(.invite) {
+    transition: background-color 0.3s ease;
+  }
 }

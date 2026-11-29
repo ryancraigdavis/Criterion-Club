@@ -1,4 +1,5 @@
 import { screeningDate, screeningTime } from './format'
+import type { InviteTheme } from './inviteTheme'
 import type { Screening, ScreeningStatus } from './types'
 
 export type InviteState = 'open' | 'past' | 'cancelled'
@@ -6,11 +7,13 @@ export type InviteState = 'open' | 'past' | 'cancelled'
 export interface Invite {
   screening: Screening
   state: InviteState
+  theme: InviteTheme | null
 }
 
 export interface InviteLink {
   code: string
   url: string
+  cardUrl: string | null
 }
 
 export type InviteLoad =

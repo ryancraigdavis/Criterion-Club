@@ -58,7 +58,9 @@ def test_state_of(row, expected):
 
 
 def test_the_admin_link_is_the_public_address():
-    assert invites.admin("abcdefgh23", "https://club.example.com") == {
+    card = "/api/club-art/invite-0123456789ab.jpg"
+    assert invites.admin("abcdefgh23", "https://club.example.com", card) == {
         "code": "abcdefgh23",
         "url": "https://club.example.com/i/abcdefgh23",
+        "card_url": card,
     }

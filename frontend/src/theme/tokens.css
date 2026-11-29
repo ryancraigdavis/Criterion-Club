@@ -22,6 +22,7 @@
   --accent-soft: rgb(37 37 37 / 0.05);
   --on-accent: var(--paper);
   --highlight: var(--ochre);
+  --on-highlight: var(--ink);
   --danger: var(--signal);
   --danger-text: var(--signal);
   --danger-soft: rgb(179 38 30 / 0.07);

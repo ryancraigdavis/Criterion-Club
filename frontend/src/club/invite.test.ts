@@ -27,11 +27,14 @@ const SAMURAI: Screening = {
 }
 const URL = 'https://club.example.com/i/abcdefgh23'
 const ZONE = 'America/Chicago'
-const READY: InviteLoad = { status: 'ready', invite: { screening: SAMURAI, state: 'open' } }
+const READY: InviteLoad = {
+  status: 'ready',
+  invite: { screening: SAMURAI, state: 'open', theme: null },
+}
 
 const ready = (state: Invite['state']): InviteLoad => ({
   status: 'ready',
-  invite: { screening: SAMURAI, state },
+  invite: { screening: SAMURAI, state, theme: null },
 })
 
 describe('inviteMessage', () => {
